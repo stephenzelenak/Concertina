@@ -1,0 +1,9 @@
+Build/
+Builds/
+JuceLibraryCode/
+.vs/
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+Source_bak.zip

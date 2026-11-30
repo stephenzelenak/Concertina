@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: Build/_deps
+          key: juce-windows-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -B Build -S .
+
+      - name: Build
+        run: cmake --build Build --config Release --target Concertina_VST3
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Concertina-Windows-VST3
+          path: Build/Concertina_artefacts/Release/VST3/Concertina.vst3
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: Build/_deps
+          key: juce-macos-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -B Build -S . -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3
+        run: cmake --build Build --target Concertina_VST3
+
+      - name: Build AU
+        run: cmake --build Build --target Concertina_AU
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Concertina-macOS-VST3
+          path: Build/Concertina_artefacts/Release/VST3/Concertina.vst3
+
+      - name: Upload AU
+        uses: actions/upload-artifact@v4
+        with:
+          name: Concertina-macOS-AU
+          path: Build/Concertina_artefacts/Release/AU/Concertina.component
