@@ -54,8 +54,14 @@ jobs:
           name: Concertina-macOS-VST3
           path: Build/Concertina_artefacts/Release/VST3/Concertina.vst3
 
+      - name: Package AU
+        run: |
+          mkdir dist
+          cp -r Build/Concertina_artefacts/Release/AU/Concertina.component dist/
+          cp install.sh dist/
+
       - name: Upload AU
         uses: actions/upload-artifact@v4
         with:
           name: Concertina-macOS-AU
-          path: Build/Concertina_artefacts/Release/AU/Concertina.component
+          path: dist/
