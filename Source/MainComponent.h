@@ -1,7 +1,8 @@
 #pragma once
 #include <JuceHeader.h>
 
-// One button on the concertina; produces a different note depending on bellows direction.
+// One button on the concertina; produces a different note depending on bellows
+// direction.
 struct ConcertinaButton
 {
     int push_note; // MIDI note when bellows push out
@@ -121,14 +122,16 @@ public:
 private:
     void build_layout();
     void update_active_buttons();
-    void draw_side(juce::Graphics&, const std::vector<ConcertinaButton>& buttons);
+    void draw_side(juce::Graphics&,
+                   const std::vector<ConcertinaButton>& buttons);
 
     ConcertinaProcessor& proc;
 
     std::vector<ConcertinaButton> right_buttons; // treble (right hand)
-    std::vector<ConcertinaButton> left_buttons;  // bass   (left  hand)
+    std::vector<ConcertinaButton> left_buttons; // bass   (left  hand)
 
-    bool pushing = true; // cached each frame so update_active_buttons and draw_side agree
+    bool pushing =
+        true; // cached each frame so update_active_buttons and draw_side agree
     juce::TextButton toggle_btn{"PUSH"};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ConcertinaEditor)

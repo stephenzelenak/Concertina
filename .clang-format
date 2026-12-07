@@ -1,0 +1,120 @@
+# Basic formatting rules for C/C++
+
+Language: Cpp
+BasedOnStyle: Microsoft
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 4
+
+AccessModifierOffset: -4
+EmptyLineAfterAccessModifier: Never
+EmptyLineBeforeAccessModifier: LogicalBlock
+
+# Namespace formatting
+NamespaceIndentation: None
+FixNamespaceComments: true
+
+# Argument wrapping
+BinPackArguments: true
+BinPackParameters: false
+AlignAfterOpenBracket: Align
+
+# Switch statements
+IndentCaseLabels: false
+
+# Assignment formatting
+PenaltyBreakAssignment: 100
+
+# Braces
+InsertBraces: true
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterControlStatement: Never
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: false
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true
+  BeforeCatch: false
+  BeforeElse: false
+  BeforeLambdaBody: false
+  BeforeWhile: false
+  IndentBraces: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: true
+
+# Line length and alignment
+ColumnLimit: 80
+
+AlignTrailingComments:
+  Kind: Never
+
+AlignConsecutiveDeclarations:
+  Enabled: false
+  AcrossEmptyLines: false
+  AcrossComments: false
+
+AlignConsecutiveAssignments:
+  Enabled: false
+  AcrossEmptyLines: false
+  AcrossComments: false
+
+# Constructor initialization
+PackConstructorInitializers: Never
+
+# Separation between definitions
+SeparateDefinitionBlocks: Always
+
+# Short constructs
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Inline
+AllowShortLoopsOnASingleLine: false
+
+# Pointers / references
+DerivePointerAlignment: false
+PointerAlignment: Left
+ReferenceAlignment: Pointer
+
+# Preprocessor
+IndentPPDirectives: AfterHash
+PPIndentWidth: 4
+
+# Miscellaneous
+SpaceBeforeParens: ControlStatements
+InsertNewlineAtEOF: true
+KeepEmptyLinesAtEOF: false
+
+# Include organization
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+
+IncludeCategories:
+  # Project headers
+  - Regex: '^"'
+    Priority: 1
+
+  # Third-party libraries
+  - Regex: '^<(nlohmann/|curl/)'
+    Priority: 2
+
+  # Windows umbrella header
+  - Regex: '^<windows\.h>'
+    Priority: 4
+    CaseSensitive: false
+
+  # Other Windows headers
+  - Regex: '^<(stringapiset|winhttp|wbemidl|comdef|objbase|minwinbase)\.h>'
+    Priority: 5
+    CaseSensitive: false
+
+  # Standard library and remaining includes
+  - Regex: '^<'
+    Priority: 3

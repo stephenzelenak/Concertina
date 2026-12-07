@@ -109,10 +109,10 @@ static const int LH[4][7][2] = {
      {0, 0}},
 };
 
-// Each row on screen corresponds to one row of buttons on the physical instrument.
-// Inner row is closest to the centre bellows divider.
+// Each row on screen corresponds to one row of buttons on the physical
+// instrument. Inner row is closest to the centre bellows divider.
 
-static constexpr float BTN_R = 20.0f;  // button radius (px)
+static constexpr float BTN_R = 20.0f; // button radius (px)
 
 // Bellows divider centre is halfway between the two innermost column anchors.
 static constexpr float RH_X = 672.0f;
@@ -126,7 +126,9 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     build_layout();
 
     addAndMakeVisible(toggle_btn);
-    toggle_btn.onClick = [this] { proc.is_pushing = !proc.is_pushing.load(); };
+    toggle_btn.onClick = [this] {
+        proc.is_pushing = !proc.is_pushing.load();
+    };
 
     startTimerHz(30);
 }
@@ -172,7 +174,8 @@ void ConcertinaEditor::build_layout()
 
             float center_index = (count - 1) * 0.5f;
             float dist_from_center = (float)i - center_index;
-            float curve_y = dist_from_center * dist_from_center - center_index * center_index;
+            float curve_y = dist_from_center * dist_from_center -
+                            center_index * center_index;
 
             b.x = x_start + i * BTN_DX;
             b.y = y + curve_y;
@@ -209,7 +212,8 @@ void ConcertinaEditor::build_layout()
 
             float center_index = (count - 1) * 0.5f;
             float dist_from_center = (float)i - center_index;
-            float curve_y = dist_from_center * dist_from_center - center_index * center_index;
+            float curve_y = dist_from_center * dist_from_center -
+                            center_index * center_index;
 
             b.x = x_start + i * BTN_DX;
             b.y = y + curve_y;
@@ -223,11 +227,13 @@ void ConcertinaEditor::update_active_buttons()
 {
     auto held = proc.get_held_notes();
 
-    for (auto& b : right_buttons)
+    for (auto& b : right_buttons) {
         b.active = held.contains(pushing ? b.push_note : b.pull_note);
+    }
 
-    for (auto& b : left_buttons)
+    for (auto& b : left_buttons) {
         b.active = held.contains(pushing ? b.push_note : b.pull_note);
+    }
 }
 
 void ConcertinaEditor::timerCallback()
@@ -238,7 +244,8 @@ void ConcertinaEditor::timerCallback()
     repaint();
 }
 
-void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<ConcertinaButton>& buttons)
+void ConcertinaEditor::draw_side(juce::Graphics& g,
+                                 const std::vector<ConcertinaButton>& buttons)
 {
 
     for (const auto& b : buttons) {
@@ -271,15 +278,18 @@ void ConcertinaEditor::paint(juce::Graphics& g)
     // Hand labels
     g.setColour(juce::Colour(160, 160, 160));
     g.setFont(16.0f);
-    g.drawText("LEFT HAND  (Bass)",   30,  50, 550, 24, juce::Justification::centred);
-    g.drawText("RIGHT HAND (Treble)", 700, 50, 550, 24, juce::Justification::centred);
+    g.drawText("LEFT HAND  (Bass)", 30, 50, 550, 24,
+               juce::Justification::centred);
+    g.drawText("RIGHT HAND (Treble)", 700, 50, 550, 24,
+               juce::Justification::centred);
 
     // Centre bellows indicator
     const int cx = (int)((LH_X + RH_X) / 2.0f);
     g.setColour(juce::Colour(45, 45, 45));
     g.fillRect(cx - 22, 80, 44, 580);
 
-    g.setColour(pushing ? juce::Colour(80, 140, 220) : juce::Colour(220, 160, 60));
+    g.setColour(pushing ? juce::Colour(80, 140, 220)
+                        : juce::Colour(220, 160, 60));
     g.setFont(juce::Font(13.0f, juce::Font::bold));
     juce::String arrow = pushing ? "><" : "<>";
     for (int y = 100; y < 640; y += 28) {
