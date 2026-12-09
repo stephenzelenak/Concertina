@@ -8,6 +8,7 @@ struct ConcertinaButton
     int push_note; // MIDI note when bellows push out
     int pull_note; // MIDI note when bellows pull in
     float x, y; // screen position (pixels)
+    float r = 20.f; // radius (pixels)
     bool active = false;
 };
 
@@ -121,6 +122,7 @@ public:
 
 private:
     void build_layout();
+    void update_hand_toggles();
     void update_active_buttons();
     void draw_side(juce::Graphics&,
                    const std::vector<ConcertinaButton>& buttons);
@@ -129,6 +131,10 @@ private:
 
     juce::Rectangle<float> lh_area;
     juce::Rectangle<float> rh_area;
+    juce::Rectangle<float> bellows_area;
+
+    juce::Rectangle<float> lh_label_area;
+    juce::Rectangle<float> rh_label_area;
 
     std::vector<ConcertinaButton> right_buttons; // treble (right hand)
     std::vector<ConcertinaButton> left_buttons; // bass   (left  hand)
@@ -139,11 +145,9 @@ private:
     bool draw_lh = true;
     bool draw_rh = true;
 
-    float button_radius = 20.0f; // button radius (px)
-
     juce::TextButton toggle_btn{"PUSH"};
-    juce::TextButton toggle_rh_btn{"Toggle right"};
-    juce::TextButton toggle_lh_btn{"Toggle left"};
+    juce::TextButton toggle_rh_btn{"Hide Right"};
+    juce::TextButton toggle_lh_btn{"Hide Left"};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ConcertinaEditor)
 };

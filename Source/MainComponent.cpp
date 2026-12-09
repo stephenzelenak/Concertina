@@ -109,12 +109,8 @@ static const int LH[4][7][2] = {
      {0, 0}},
 };
 
-// Each row on screen corresponds to one row of buttons on the physical
-// instrument. Inner row is closest to the centre bellows divider.
-
-// Bellows divider centre is halfway between the two innermost column anchors.
-static constexpr float RH_X = 672.0f;
-static constexpr float LH_X = 608.0f;
+static const int RH_ROW_COUNT[3] = {9, 10, 9};
+static const int LH_ROW_COUNT[4] = {5, 6, 7, 6};
 
 ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     : AudioProcessorEditor(p),
@@ -122,7 +118,7 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
 {
     setSize(1280, 720);
     setResizable(true, true);
-    setResizeLimits(400, 300, 4096, 2160);
+    setResizeLimits(520, 360, 4096, 2160);
 
     addAndMakeVisible(toggle_btn);
     toggle_btn.onClick = [this] {
@@ -132,15 +128,13 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     addAndMakeVisible(toggle_lh_btn);
     toggle_lh_btn.onClick = [this] {
         draw_lh = !draw_lh;
-        resized();
-        repaint();
+        update_hand_toggles();
     };
 
     addAndMakeVisible(toggle_rh_btn);
     toggle_rh_btn.onClick = [this] {
         draw_rh = !draw_rh;
-        resized();
-        repaint();
+        update_hand_toggles();
     };
 
     startTimerHz(30);
@@ -151,95 +145,103 @@ ConcertinaEditor::~ConcertinaEditor()
     stopTimer();
 }
 
+namespace {
+template <size_t rows, size_t cols>
+static void build_side(const int (&notes)[rows][cols][2],
+                       const int (&row_counts)[rows],
+                       juce::Rectangle<float> area,
+                       std::vector<ConcertinaButton>& out)
+{
+    out.clear();
+
+    if (area.isEmpty()) {
+        return; // side is hidden
+    }
+
+    constexpr float BTN_DX = 60.0f;
+    constexpr float ROW_DY = 54.0f;
+    constexpr float BTN_R = 20.0f;
+
+    for (size_t row = 0; row < rows; ++row) {
+        const int count = row_counts[row];
+        const float y = 0.0f + row * ROW_DY;
+
+        float x_start = 0.0f;
+
+        if ((count % 2) == 1) {
+            // Odd row: center button sits on x = 0
+            const int middle_index = count / 2;
+            x_start = 0.0f - middle_index * BTN_DX;
+        } else {
+            // Even row: center GAP sits on x = 0
+            x_start = 0.0f - ((count / 2) - 0.5f) * BTN_DX;
+        }
+
+        for (int i = 0; i < count; ++i) {
+            ConcertinaButton b;
+            b.push_note = notes[row][i][0];
+            b.pull_note = notes[row][i][1];
+
+            float center_index = (count - 1) * 0.5f;
+            float dist_from_center = (float)i - center_index;
+            float curve_y = (dist_from_center * dist_from_center -
+                             center_index * center_index);
+
+            b.x = x_start + i * BTN_DX;
+            b.y = y + curve_y;
+
+            out.push_back(b);
+        }
+    }
+
+    float min_x = out[0].x;
+    float max_x = out[0].x;
+    float min_y = out[0].y;
+    float max_y = out[0].y;
+
+    for (const auto& b : out) {
+        min_x = std::min(min_x, b.x);
+        max_x = std::max(max_x, b.x);
+        min_y = std::min(min_y, b.y);
+        max_y = std::max(max_y, b.y);
+    }
+
+    min_x -= BTN_R;
+    max_x += BTN_R;
+    min_y -= BTN_R;
+    max_y += BTN_R;
+
+    const float box_cx = (min_x + max_x) * 0.5f;
+    const float box_cy = (min_y + max_y) * 0.5f;
+
+    const float scale = std::min(area.getWidth() / (max_x - min_x),
+                                 area.getHeight() / (max_y - min_y));
+
+    for (auto& b : out) {
+        b.x = area.getCentreX() + (b.x - box_cx) * scale;
+        b.y = area.getCentreY() + (b.y - box_cy) * scale;
+        b.r = BTN_R * scale;
+    }
+}
+} // namespace
+
 void ConcertinaEditor::build_layout()
 {
-    right_buttons.clear();
-    left_buttons.clear();
+    build_side(RH, RH_ROW_COUNT, rh_area, right_buttons);
+    build_side(LH, LH_ROW_COUNT, lh_area, left_buttons);
+}
 
-    const float scale = lh_area.getWidth() / 400.0f;
+void ConcertinaEditor::update_hand_toggles()
+{
+    toggle_lh_btn.setButtonText(draw_lh ? "Hide Left" : "Show Left");
+    toggle_rh_btn.setButtonText(draw_rh ? "Hide Right" : "Show Right");
 
-    button_radius = 20.0f * scale;
+    // Can't hide one hand while the other is already hidden
+    toggle_lh_btn.setEnabled(draw_rh);
+    toggle_rh_btn.setEnabled(draw_lh);
 
-    float btn_dx = 60.0f * scale; // horizontal spacing between buttons
-    float row_dy = 54.0f * scale; // vertical spacing between rows
-
-    // right hand: 3 rows, 9 / 10 / 9
-    const int rh_row_count[3] = {9, 10, 9};
-
-    const float rh_anchor_x = rh_area.getCentreX();
-    const float rh_start_y = rh_area.getY() + rh_area.getHeight() * 0.3f;
-
-    for (int row = 0; row < 3; ++row) {
-        const int count = rh_row_count[row];
-        const float y = rh_start_y + row * row_dy;
-
-        float x_start = 0.0f;
-
-        if ((count % 2) == 1) {
-            // Odd row: center button sits on rh_anchor_x
-            const int middle_index = count / 2;
-            x_start = rh_anchor_x - middle_index * btn_dx;
-        } else {
-            // Even row: center GAP sits on rh_anchor_x
-            x_start = rh_anchor_x - ((count / 2) - 0.5f) * btn_dx;
-        }
-
-        for (int i = 0; i < count; ++i) {
-            ConcertinaButton b;
-            b.push_note = RH[row][i][0];
-            b.pull_note = RH[row][i][1];
-
-            float center_index = (count - 1) * 0.5f;
-            float dist_from_center = (float)i - center_index;
-            float curve_y = (dist_from_center * dist_from_center -
-                             center_index * center_index) *
-                            scale;
-
-            b.x = x_start + i * btn_dx;
-            b.y = y + curve_y;
-
-            right_buttons.push_back(b);
-        }
-    }
-
-    // left hand: 4 rows, 5 / 6 / 7 / 6
-    const int lh_row_count[4] = {5, 6, 7, 6};
-
-    const float lh_anchor_x = lh_area.getCentreX();
-    const float lh_start_y = lh_area.getY() + lh_area.getHeight() * 0.3f;
-
-    for (int row = 0; row < 4; ++row) {
-        const int count = lh_row_count[row];
-        const float y = lh_start_y + row * row_dy;
-
-        float x_start = 0.0f;
-
-        if ((count % 2) == 1) {
-            // Odd row: center button sits on lh_anchor_x
-            const int middle_index = count / 2;
-            x_start = lh_anchor_x - middle_index * btn_dx;
-        } else {
-            // Even row: center GAP sits on lh_anchor_x
-            x_start = lh_anchor_x - ((count / 2) - 0.5f) * btn_dx;
-        }
-
-        for (int i = 0; i < count; ++i) {
-            ConcertinaButton b;
-            b.push_note = LH[row][i][0];
-            b.pull_note = LH[row][i][1];
-
-            float center_index = (count - 1) * 0.5f;
-            float dist_from_center = (float)i - center_index;
-            float curve_y = (dist_from_center * dist_from_center -
-                             center_index * center_index) *
-                            scale;
-
-            b.x = x_start + i * btn_dx;
-            b.y = y + curve_y;
-
-            left_buttons.push_back(b);
-        }
-    }
+    resized();
+    repaint();
 }
 
 void ConcertinaEditor::update_active_buttons()
@@ -273,22 +275,21 @@ void ConcertinaEditor::draw_side(juce::Graphics& g,
             continue;
         }
 
+        const auto circle =
+            juce::Rectangle<float>(b.r * 2, b.r * 2).withCentre({b.x, b.y});
+
         g.setColour(b.active ? juce::Colour(220, 80, 40)
                              : juce::Colour(60, 60, 60));
-        g.fillEllipse(b.x - button_radius, b.y - button_radius,
-                      button_radius * 2.0f, button_radius * 2.0f);
+        g.fillEllipse(circle);
 
         g.setColour(b.active ? juce::Colours::white
                              : juce::Colour(120, 120, 120));
-        g.drawEllipse(b.x - button_radius, b.y - button_radius,
-                      button_radius * 2.0f, button_radius * 2.0f, 1.5f);
+        g.drawEllipse(circle, 1.5f);
 
         g.setColour(juce::Colours::white);
-        g.setFont(10.0f);
+        g.setFont(b.r * 0.5f);
         g.drawText(juce::MidiMessage::getMidiNoteName(note, true, false, 4),
-                   (int)(b.x - button_radius), (int)(b.y - 7),
-                   (int)(button_radius * 2.0f), 14,
-                   juce::Justification::centred);
+                   circle, juce::Justification::centred);
     }
 }
 
@@ -299,22 +300,30 @@ void ConcertinaEditor::paint(juce::Graphics& g)
     // Hand labels
     g.setColour(juce::Colour(160, 160, 160));
     g.setFont(16.0f);
-    g.drawText("LEFT HAND  (Bass)", 30, 50, 550, 24,
-               juce::Justification::centred);
-    g.drawText("RIGHT HAND (Treble)", 700, 50, 550, 24,
-               juce::Justification::centred);
 
-    // Center bellows indicator
-    const int cx = (int)((LH_X + RH_X) / 2.0f);
-    g.setColour(juce::Colour(45, 45, 45));
-    g.fillRect(cx - 22, 80, 44, 580);
+    if (!lh_label_area.isEmpty()) {
+        g.drawText("LEFT HAND (Bass)", lh_label_area,
+                   juce::Justification::centred);
+    }
+    if (!rh_label_area.isEmpty()) {
+        g.drawText("RIGHT HAND (Treble)", rh_label_area,
+                   juce::Justification::centred);
+    }
 
-    g.setColour(pushing ? juce::Colour(80, 140, 220)
-                        : juce::Colour(220, 160, 60));
-    g.setFont(juce::Font(13.0f, juce::Font::bold));
-    juce::String arrow = pushing ? "><" : "<>";
-    for (int y = 100; y < 640; y += 28) {
-        g.drawText(arrow, cx - 16, y, 32, 20, juce::Justification::centred);
+    if (!bellows_area.isEmpty()) {
+        g.setColour(juce::Colour(45, 45, 45));
+        g.fillRect(bellows_area);
+
+        g.setColour(pushing ? juce::Colour(80, 140, 220)
+                            : juce::Colour(220, 160, 60));
+        g.setFont(juce::Font(13.0f, juce::Font::bold));
+        const juce::String arrow = pushing ? "><" : "<>";
+
+        for (float y = bellows_area.getY() + 20;
+             y < bellows_area.getBottom() - 20; y += 28) {
+            g.drawText(arrow, bellows_area.withY(y).withHeight(20),
+                       juce::Justification::centred);
+        }
     }
 
     if (draw_lh) {
@@ -325,30 +334,49 @@ void ConcertinaEditor::paint(juce::Graphics& g)
         draw_side(g, right_buttons);
     }
 
+#if JUCE_DEBUG
     g.setColour(juce::Colours::red);
     g.drawRect(lh_area);
     g.setColour(juce::Colours::green);
     g.drawRect(rh_area);
+#endif
 }
 
 void ConcertinaEditor::resized()
 {
     auto area = getLocalBounds().toFloat().reduced(20); // margin
-    auto bottom = area.removeFromBottom(60); // strip for buttons
+    auto bottom = area.removeFromBottom(60); // push/pull button strip
+
+    constexpr float BELLOWS_W = 44.0f;
+
+    lh_area = {};
+    rh_area = {};
+    bellows_area = {};
 
     if (draw_lh && draw_rh) {
-        lh_area = area.removeFromLeft(area.getWidth() / 2);
+        const float hand_w = (area.getWidth() - BELLOWS_W) / 2;
+        lh_area = area.removeFromLeft(hand_w);
+        bellows_area = area.removeFromLeft(BELLOWS_W);
         rh_area = area;
     } else if (draw_lh) {
+        bellows_area = area.removeFromRight(BELLOWS_W); // inner side of LH
         lh_area = area;
     } else if (draw_rh) {
+        bellows_area = area.removeFromLeft(BELLOWS_W); // inner side of RH
         rh_area = area;
     }
 
-    toggle_btn.setBounds(getWidth() / 2 - 60, getHeight() - 50, 120, 36);
+    constexpr int BTN_W = 120, BTN_H = 36, GAP = 20;
+    auto row = bottom.withSizeKeepingCentre(3 * BTN_W + 2 * GAP, BTN_H);
 
-    toggle_lh_btn.setBounds(getWidth() / 2 - 200, getHeight() - 50, 120, 36);
-    toggle_rh_btn.setBounds(getWidth() / 2 + 200, getHeight() - 50, 120, 36);
+    toggle_lh_btn.setBounds(row.removeFromLeft(BTN_W).toNearestInt());
+    row.removeFromLeft(GAP);
+    toggle_btn.setBounds(row.removeFromLeft(BTN_W).toNearestInt());
+    row.removeFromLeft(GAP);
+    toggle_rh_btn.setBounds(row.toNearestInt());
+
+    lh_label_area = lh_area.removeFromTop(30);
+    rh_label_area = rh_area.removeFromTop(30);
 
     build_layout();
 }
