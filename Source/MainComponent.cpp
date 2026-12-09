@@ -1,8 +1,5 @@
 #include "MainComponent.h"
 
-#include "juce_graphics/juce_graphics.h"
-#include "juce_gui_extra/misc/juce_PushNotifications.h"
-
 // Chemnitzer Concertina note layout
 // Source: 52-Button Chemnitzer keyboard diagram (Theodore Kloba, 2000)
 // Each entry is { push_note, pull_note } in MIDI numbers (middle C = 60).
@@ -126,7 +123,6 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     setSize(1280, 720);
     setResizable(true, true);
     setResizeLimits(400, 300, 4096, 2160);
-    build_layout();
 
     addAndMakeVisible(toggle_btn);
     toggle_btn.onClick = [this] {
@@ -136,11 +132,15 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     addAndMakeVisible(toggle_lh_btn);
     toggle_lh_btn.onClick = [this] {
         draw_lh = !draw_lh;
+        resized();
+        repaint();
     };
 
     addAndMakeVisible(toggle_rh_btn);
     toggle_rh_btn.onClick = [this] {
         draw_rh = !draw_rh;
+        resized();
+        repaint();
     };
 
     startTimerHz(30);
@@ -156,10 +156,9 @@ void ConcertinaEditor::build_layout()
     right_buttons.clear();
     left_buttons.clear();
 
-    const float scale = std::min(area.getWidth() / natural_w,
-                                 area.getHeight() / natural_h);
+    const float scale = lh_area.getWidth() / 400.0f;
 
-    button_radius = button_radius * scale;
+    button_radius = 20.0f * scale;
 
     float btn_dx = 60.0f * scale; // horizontal spacing between buttons
     float row_dy = 54.0f * scale; // vertical spacing between rows
@@ -345,9 +344,6 @@ void ConcertinaEditor::resized()
     } else if (draw_rh) {
         rh_area = area;
     }
-
-    toggle_btn.setBounds(bottom.removeFromLeft(120).toNearestInt());
-    // ...your other buttons from `bottom` too
 
     toggle_btn.setBounds(getWidth() / 2 - 60, getHeight() - 50, 120, 36);
 
