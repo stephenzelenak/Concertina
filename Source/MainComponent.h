@@ -127,12 +127,23 @@ private:
 
     ConcertinaProcessor& proc;
 
+    juce::Rectangle<float> lh_area;
+    juce::Rectangle<float> rh_area;
+
     std::vector<ConcertinaButton> right_buttons; // treble (right hand)
     std::vector<ConcertinaButton> left_buttons; // bass   (left  hand)
 
     bool pushing =
         true; // cached each frame so update_active_buttons and draw_side agree
+
+    bool draw_lh = true;
+    bool draw_rh = true;
+
+    float button_radius = 20.0f; // button radius (px)
+
     juce::TextButton toggle_btn{"PUSH"};
+    juce::TextButton toggle_rh_btn{"Toggle right"};
+    juce::TextButton toggle_lh_btn{"Toggle left"};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ConcertinaEditor)
 };

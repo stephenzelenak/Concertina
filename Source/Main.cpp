@@ -1,5 +1,6 @@
 #include "MainComponent.h"
 
+namespace {
 struct SineSound : public juce::SynthesiserSound
 {
     bool appliesToNote(int) override
@@ -78,6 +79,8 @@ struct SineVoice : public juce::SynthesiserVoice
 
     double phase = 0.0, phase_step = 0.0, level = 0.0, tail_off = 0.0;
 };
+
+} // namespace
 
 ConcertinaProcessor::ConcertinaProcessor()
     : AudioProcessor(BusesProperties().withOutput(

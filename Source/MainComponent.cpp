@@ -1,5 +1,8 @@
 #include "MainComponent.h"
 
+#include "juce_graphics/juce_graphics.h"
+#include "juce_gui_extra/misc/juce_PushNotifications.h"
+
 // Chemnitzer Concertina note layout
 // Source: 52-Button Chemnitzer keyboard diagram (Theodore Kloba, 2000)
 // Each entry is { push_note, pull_note } in MIDI numbers (middle C = 60).
@@ -16,10 +19,10 @@
 //  Col 1 (middle): D/A "sharp keys" pattern (fills chromatic gaps)
 //  Col 2 (outer):  Bb/F chromatic extension
 // Note encoding (MIDI, middle C = C4 = 60):
-//   RH Capital = octave 3  (e.g. G = G3 = 55)
-//   RH lowercase = octave 4  (e.g. g = G4 = 67)
-//   RH backtick  = octave 5  (e.g. g` = G5 = 79)
-//   LH is one octave lower throughout (Cap=2, lower=3, tick=4)
+//   RH Capital = octave 4  (e.g. G = G4 = 67)
+//   RH lowercase = octave 5  (e.g. g = G5 = 79)
+//   RH backtick  = octave 6  (e.g. g` = G6 = 91)
+//   LH is one octave lower throughout (Cap=3, lower=4, tick=5)
 //
 // Button labels are the physical markings on the instrument.
 // Array order = left-to-right on screen (as listed by the player).
@@ -74,45 +77,43 @@ static const int RH[3][10][2] = {
 //  Col 3 (outer):  lower bass
 static const int LH[4][7][2] = {
     {// Row 0 — top (5 buttons):  1/2  2/3  3/4  4/0  +
-     {55, 50}, // 1/2:  G3 / D3   ← D3 = one octave below RH + pull (D4)
-     {51, 60}, // 2/3:  D#3/ C4
-     {65, 56}, // 3/4:  F4 / G#3
-     {54, 70}, // 4/0:  F#3/ A#4
-     {59, 63}, // +  :  B3 / D#4
+     {62, 57}, // 1/2:  d  / A   = D4 / A3
+     {58, 67}, // 2/3:  A# / g   = A#3/ G4
+     {72, 63}, // 3/4:  c` / d#  = C5 / D#4
+     {61, 77}, // 4/0:  c# / f`  = C#4/ F5
+     {66, 70}, // +  :  f# / a#  = F#4/ A#4
      {0, 0},
      {0, 0}},
-    {// Row 1 — top middle (6 buttons):  1  2  3  4  0  2/0
-     {48, 55}, // 1  :  C3 / G3
-     {60, 62}, // 2  :  C4 / D4
-     {64, 65}, // 3  :  E4 / F4
-     {67, 69}, // 4  :  G4 / A4
-     {70, 53}, // 0  :  A#4/ F3
-     {46, 48}, // 2/0:  A#2/ C3
+    {// Row 1 — upper middle (6 buttons):  1  2  3  4  0  2/0
+     {55, 62}, // 1  :  G  / d   = G3 / D4
+     {67, 69}, // 2  :  g  / a   = G4 / A4
+     {71, 72}, // 3  :  b  / c`  = B4 / C5
+     {74, 76}, // 4  :  d` / e`  = D5 / E5
+     {77, 60}, // 0  :  f` / c   = F5 / C4
+     {53, 55}, // 2/0:  F  / G   = F3 / G3
      {0, 0}},
     {
-        // Row 2 — bottom middle (7 buttons):  5  6  7  8  9  1/0  0/0
-        {50, 57}, // 5  :  D3 / A3
-        {57, 61}, // 6  :  A3 / C#4
-        {62, 64}, // 7  :  D4 / E4
-        {66, 67}, // 8  :  F#4/ G4
-        {69, 71}, // 9  :  A4 / B4
-        {63, 59}, // 1/0:  D#4/ B3
-        {61, 58} // 0/0:  C#4/ A#3
+        // Row 2 — lower middle (7 buttons):  5  6  7  8  9  1/0  0/0
+        {57, 64}, // 5  :  A  / e   = A3 / E4
+        {64, 68}, // 6  :  e  / g#  = E4 / G#4
+        {69, 71}, // 7  :  a  / b   = A4 / B4
+        {73, 74}, // 8  :  c#`/ d`  = C#5/ D5
+        {76, 78}, // 9  :  e` / f#` = E5 / F#5
+        {70, 66}, // 1/0:  a# / f#  = A#4/ F#4
+        {68, 65} // 0/0:  g# / f   = G#4/ F4
     },
     {// Row 3 — bottom / outer (6 buttons):  10  11  12  13  14  3/0
-     {45, 52}, // 10 :  A2 / E3
-     {69, 71}, // 11 :  A4 / B4
-     {73, 74}, // 12 :  C#5/ D5
-     {64, 68}, // 13 :  E4 / G#4
-     {58, 66}, // 14 :  A#3/ F#4
-     {53, 54}, // 3/0:  F3 / F#3
+     {52, 59}, // 10 :  E  / B   = E3 / B3
+     {76, 78}, // 11 :  e` / f#` = E5 / F#5
+     {80, 81}, // 12 :  g#`/ a`  = G#5/ A5
+     {71, 75}, // 13 :  b  / d#` = B4 / D#5
+     {65, 73}, // 14 :  f  / c#` = F4 / C#5
+     {60, 61}, // 3/0:  c  / c#  = C4 / C#4
      {0, 0}},
 };
 
 // Each row on screen corresponds to one row of buttons on the physical
 // instrument. Inner row is closest to the centre bellows divider.
-
-static constexpr float BTN_R = 20.0f; // button radius (px)
 
 // Bellows divider centre is halfway between the two innermost column anchors.
 static constexpr float RH_X = 672.0f;
@@ -123,11 +124,23 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
       proc(p)
 {
     setSize(1280, 720);
+    setResizable(true, true);
+    setResizeLimits(400, 300, 4096, 2160);
     build_layout();
 
     addAndMakeVisible(toggle_btn);
     toggle_btn.onClick = [this] {
         proc.is_pushing = !proc.is_pushing.load();
+    };
+
+    addAndMakeVisible(toggle_lh_btn);
+    toggle_lh_btn.onClick = [this] {
+        draw_lh = !draw_lh;
+    };
+
+    addAndMakeVisible(toggle_rh_btn);
+    toggle_rh_btn.onClick = [this] {
+        draw_rh = !draw_rh;
     };
 
     startTimerHz(30);
@@ -143,28 +156,33 @@ void ConcertinaEditor::build_layout()
     right_buttons.clear();
     left_buttons.clear();
 
-    static constexpr float BTN_DX = 60.0f; // horizontal spacing between buttons
-    static constexpr float ROW_DY = 54.0f; // vertical spacing between rows
+    const float scale = std::min(area.getWidth() / natural_w,
+                                 area.getHeight() / natural_h);
+
+    button_radius = button_radius * scale;
+
+    float btn_dx = 60.0f * scale; // horizontal spacing between buttons
+    float row_dy = 54.0f * scale; // vertical spacing between rows
 
     // right hand: 3 rows, 9 / 10 / 9
     const int rh_row_count[3] = {9, 10, 9};
 
-    const float rh_anchor_x = 970.0f;
-    const float rh_start_y = 320.0f;
+    const float rh_anchor_x = rh_area.getCentreX();
+    const float rh_start_y = rh_area.getY() + rh_area.getHeight() * 0.3f;
 
     for (int row = 0; row < 3; ++row) {
         const int count = rh_row_count[row];
-        const float y = rh_start_y + row * ROW_DY;
+        const float y = rh_start_y + row * row_dy;
 
         float x_start = 0.0f;
 
         if ((count % 2) == 1) {
             // Odd row: center button sits on rh_anchor_x
             const int middle_index = count / 2;
-            x_start = rh_anchor_x - middle_index * BTN_DX;
+            x_start = rh_anchor_x - middle_index * btn_dx;
         } else {
             // Even row: center GAP sits on rh_anchor_x
-            x_start = rh_anchor_x - ((count / 2) - 0.5f) * BTN_DX;
+            x_start = rh_anchor_x - ((count / 2) - 0.5f) * btn_dx;
         }
 
         for (int i = 0; i < count; ++i) {
@@ -174,10 +192,11 @@ void ConcertinaEditor::build_layout()
 
             float center_index = (count - 1) * 0.5f;
             float dist_from_center = (float)i - center_index;
-            float curve_y = dist_from_center * dist_from_center -
-                            center_index * center_index;
+            float curve_y = (dist_from_center * dist_from_center -
+                             center_index * center_index) *
+                            scale;
 
-            b.x = x_start + i * BTN_DX;
+            b.x = x_start + i * btn_dx;
             b.y = y + curve_y;
 
             right_buttons.push_back(b);
@@ -187,22 +206,22 @@ void ConcertinaEditor::build_layout()
     // left hand: 4 rows, 5 / 6 / 7 / 6
     const int lh_row_count[4] = {5, 6, 7, 6};
 
-    const float lh_anchor_x = 300.0f;
-    const float lh_start_y = 300.0f;
+    const float lh_anchor_x = lh_area.getCentreX();
+    const float lh_start_y = lh_area.getY() + lh_area.getHeight() * 0.3f;
 
     for (int row = 0; row < 4; ++row) {
         const int count = lh_row_count[row];
-        const float y = lh_start_y + row * ROW_DY;
+        const float y = lh_start_y + row * row_dy;
 
         float x_start = 0.0f;
 
         if ((count % 2) == 1) {
             // Odd row: center button sits on lh_anchor_x
             const int middle_index = count / 2;
-            x_start = lh_anchor_x - middle_index * BTN_DX;
+            x_start = lh_anchor_x - middle_index * btn_dx;
         } else {
             // Even row: center GAP sits on lh_anchor_x
-            x_start = lh_anchor_x - ((count / 2) - 0.5f) * BTN_DX;
+            x_start = lh_anchor_x - ((count / 2) - 0.5f) * btn_dx;
         }
 
         for (int i = 0; i < count; ++i) {
@@ -212,10 +231,11 @@ void ConcertinaEditor::build_layout()
 
             float center_index = (count - 1) * 0.5f;
             float dist_from_center = (float)i - center_index;
-            float curve_y = dist_from_center * dist_from_center -
-                            center_index * center_index;
+            float curve_y = (dist_from_center * dist_from_center -
+                             center_index * center_index) *
+                            scale;
 
-            b.x = x_start + i * BTN_DX;
+            b.x = x_start + i * btn_dx;
             b.y = y + curve_y;
 
             left_buttons.push_back(b);
@@ -256,17 +276,19 @@ void ConcertinaEditor::draw_side(juce::Graphics& g,
 
         g.setColour(b.active ? juce::Colour(220, 80, 40)
                              : juce::Colour(60, 60, 60));
-        g.fillEllipse(b.x - BTN_R, b.y - BTN_R, BTN_R * 2.0f, BTN_R * 2.0f);
+        g.fillEllipse(b.x - button_radius, b.y - button_radius,
+                      button_radius * 2.0f, button_radius * 2.0f);
 
         g.setColour(b.active ? juce::Colours::white
                              : juce::Colour(120, 120, 120));
-        g.drawEllipse(b.x - BTN_R, b.y - BTN_R, BTN_R * 2.0f, BTN_R * 2.0f,
-                      1.5f);
+        g.drawEllipse(b.x - button_radius, b.y - button_radius,
+                      button_radius * 2.0f, button_radius * 2.0f, 1.5f);
 
         g.setColour(juce::Colours::white);
         g.setFont(10.0f);
         g.drawText(juce::MidiMessage::getMidiNoteName(note, true, false, 4),
-                   (int)(b.x - BTN_R), (int)(b.y - 7), (int)(BTN_R * 2.0f), 14,
+                   (int)(b.x - button_radius), (int)(b.y - 7),
+                   (int)(button_radius * 2.0f), 14,
                    juce::Justification::centred);
     }
 }
@@ -283,7 +305,7 @@ void ConcertinaEditor::paint(juce::Graphics& g)
     g.drawText("RIGHT HAND (Treble)", 700, 50, 550, 24,
                juce::Justification::centred);
 
-    // Centre bellows indicator
+    // Center bellows indicator
     const int cx = (int)((LH_X + RH_X) / 2.0f);
     g.setColour(juce::Colour(45, 45, 45));
     g.fillRect(cx - 22, 80, 44, 580);
@@ -296,11 +318,41 @@ void ConcertinaEditor::paint(juce::Graphics& g)
         g.drawText(arrow, cx - 16, y, 32, 20, juce::Justification::centred);
     }
 
-    draw_side(g, left_buttons);
-    draw_side(g, right_buttons);
+    if (draw_lh) {
+        draw_side(g, left_buttons);
+    }
+
+    if (draw_rh) {
+        draw_side(g, right_buttons);
+    }
+
+    g.setColour(juce::Colours::red);
+    g.drawRect(lh_area);
+    g.setColour(juce::Colours::green);
+    g.drawRect(rh_area);
 }
 
 void ConcertinaEditor::resized()
 {
+    auto area = getLocalBounds().toFloat().reduced(20); // margin
+    auto bottom = area.removeFromBottom(60); // strip for buttons
+
+    if (draw_lh && draw_rh) {
+        lh_area = area.removeFromLeft(area.getWidth() / 2);
+        rh_area = area;
+    } else if (draw_lh) {
+        lh_area = area;
+    } else if (draw_rh) {
+        rh_area = area;
+    }
+
+    toggle_btn.setBounds(bottom.removeFromLeft(120).toNearestInt());
+    // ...your other buttons from `bottom` too
+
     toggle_btn.setBounds(getWidth() / 2 - 60, getHeight() - 50, 120, 36);
+
+    toggle_lh_btn.setBounds(getWidth() / 2 - 200, getHeight() - 50, 120, 36);
+    toggle_rh_btn.setBounds(getWidth() / 2 + 200, getHeight() - 50, 120, 36);
+
+    build_layout();
 }
