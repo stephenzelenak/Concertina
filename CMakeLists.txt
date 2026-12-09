@@ -13,8 +13,10 @@ FetchContent_MakeAvailable(JUCE)
 
 # ---- Plugin target -------------------------------------------------------
 juce_add_plugin(Concertina
+    COMPANY_NAME             "Software Concertina"
+    BUNDLE_ID                "com.softwareconcertina.concertina"
     PLUGIN_NAME              "Concertina"
-    PLUGIN_MANUFACTURER_CODE Manu
+    PLUGIN_MANUFACTURER_CODE Scon
     PLUGIN_CODE              Ccrn
     FORMATS                  VST3 AU Standalone
     IS_SYNTH                 TRUE
