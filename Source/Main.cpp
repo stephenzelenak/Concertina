@@ -21,10 +21,7 @@ struct SineVoice : public juce::SynthesiserVoice
         return dynamic_cast<SineSound*>(s) != nullptr;
     }
 
-    void startNote(int midi_note,
-                   float velocity,
-                   juce::SynthesiserSound*,
-                   int) override
+    void startNote(int midi_note, float velocity, juce::SynthesiserSound*, int) override
     {
         phase = 0.0;
         level = velocity * 0.15;
@@ -43,17 +40,14 @@ struct SineVoice : public juce::SynthesiserVoice
         }
     }
 
-    void renderNextBlock(juce::AudioBuffer<float>& buf,
-                         int start,
-                         int num) override
+    void renderNextBlock(juce::AudioBuffer<float>& buf, int start, int num) override
     {
         if (phase_step == 0.0) {
             return;
         }
 
         while (--num >= 0) {
-            float s = (float)(std::sin(phase) * level *
-                              (tail_off > 0.0 ? tail_off : 1.0));
+            float s = (float)(std::sin(phase) * level * (tail_off > 0.0 ? tail_off : 1.0));
             for (int c = buf.getNumChannels(); --c >= 0;) {
                 buf.addSample(c, start, s);
             }
@@ -83,8 +77,7 @@ struct SineVoice : public juce::SynthesiserVoice
 } // namespace
 
 ConcertinaProcessor::ConcertinaProcessor()
-    : AudioProcessor(BusesProperties().withOutput(
-          "Output", juce::AudioChannelSet::stereo(), true))
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true))
 {
     for (int i = 0; i < 16; ++i) {
         synth.addVoice(new SineVoice());
@@ -103,8 +96,7 @@ void ConcertinaProcessor::prepareToPlay(double sampleRate, int /*block*/)
 void ConcertinaProcessor::releaseResources()
 {}
 
-void ConcertinaProcessor::processBlock(juce::AudioBuffer<float>& buffer,
-                                       juce::MidiBuffer& midi)
+void ConcertinaProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     buffer.clear();
 

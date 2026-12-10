@@ -7,14 +7,10 @@
 // Layout:
 //   Right hand: 3 rows, 9 / 10 / 9 buttons
 //   Left  hand: 4 rows, 5 / 6 / 7 / 6 buttons
-//   Inner row is closest to the center bellows divider.
 
 // ---- Right hand -------------------------------------------------------
 
 //  [row][button] = { push_note, pull_note }
-//  Col 0 (inner):  C/G pattern, covers main melody range
-//  Col 1 (middle): D/A "sharp keys" pattern (fills chromatic gaps)
-//  Col 2 (outer):  Bb/F chromatic extension
 // Note encoding (MIDI, middle C = C4 = 60):
 //   RH Capital = octave 4  (e.g. G = G4 = 67)
 //   RH lowercase = octave 5  (e.g. g = G5 = 79)
@@ -22,7 +18,6 @@
 //   LH is one octave lower throughout (Cap=3, lower=4, tick=5)
 //
 // Button labels are the physical markings on the instrument.
-// Array order = left-to-right on screen (as listed by the player).
 // Each entry = { push_note, pull_note }.
 static const int RH[3][10][2] = {
     {
@@ -147,10 +142,11 @@ ConcertinaEditor::~ConcertinaEditor()
 
 namespace {
 template <size_t rows, size_t cols>
-static void build_side(const int (&notes)[rows][cols][2],
-                       const int (&row_counts)[rows],
-                       juce::Rectangle<float> area,
-                       std::vector<ConcertinaButton>& out)
+static void build_side(
+    const int (&notes)[rows][cols][2],
+    const int (&row_counts)[rows],
+    juce::Rectangle<float> area,
+    std::vector<ConcertinaButton>& out)
 {
     out.clear();
 
@@ -184,8 +180,7 @@ static void build_side(const int (&notes)[rows][cols][2],
 
             float center_index = (count - 1) * 0.5f;
             float dist_from_center = (float)i - center_index;
-            float curve_y = (dist_from_center * dist_from_center -
-                             center_index * center_index);
+            float curve_y = (dist_from_center * dist_from_center - center_index * center_index);
 
             b.x = x_start + i * BTN_DX;
             b.y = y + curve_y;
@@ -214,8 +209,8 @@ static void build_side(const int (&notes)[rows][cols][2],
     const float box_cx = (min_x + max_x) * 0.5f;
     const float box_cy = (min_y + max_y) * 0.5f;
 
-    const float scale = std::min(area.getWidth() / (max_x - min_x),
-                                 area.getHeight() / (max_y - min_y));
+    const float scale = std::min(
+        area.getWidth() / (max_x - min_x), area.getHeight() / (max_y - min_y));
 
     for (auto& b : out) {
         b.x = area.getCentreX() + (b.x - box_cx) * scale;
@@ -265,8 +260,7 @@ void ConcertinaEditor::timerCallback()
     repaint();
 }
 
-void ConcertinaEditor::draw_side(juce::Graphics& g,
-                                 const std::vector<ConcertinaButton>& buttons)
+void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<ConcertinaButton>& buttons)
 {
 
     for (const auto& b : buttons) {
@@ -275,21 +269,19 @@ void ConcertinaEditor::draw_side(juce::Graphics& g,
             continue;
         }
 
-        const auto circle =
-            juce::Rectangle<float>(b.r * 2, b.r * 2).withCentre({b.x, b.y});
+        const auto circle = juce::Rectangle<float>(b.r * 2, b.r * 2).withCentre({b.x, b.y});
 
-        g.setColour(b.active ? juce::Colour(220, 80, 40)
-                             : juce::Colour(60, 60, 60));
+        g.setColour(b.active ? juce::Colour(220, 80, 40) : juce::Colour(60, 60, 60));
         g.fillEllipse(circle);
 
-        g.setColour(b.active ? juce::Colours::white
-                             : juce::Colour(120, 120, 120));
+        g.setColour(b.active ? juce::Colours::white : juce::Colour(120, 120, 120));
         g.drawEllipse(circle, 1.5f);
 
         g.setColour(juce::Colours::white);
         g.setFont(b.r * 0.5f);
-        g.drawText(juce::MidiMessage::getMidiNoteName(note, true, false, 4),
-                   circle, juce::Justification::centred);
+        g.drawText(
+            juce::MidiMessage::getMidiNoteName(note, true, false, 4), circle,
+            juce::Justification::centred);
     }
 }
 
@@ -302,27 +294,22 @@ void ConcertinaEditor::paint(juce::Graphics& g)
     g.setFont(16.0f);
 
     if (!lh_label_area.isEmpty()) {
-        g.drawText("LEFT HAND (Bass)", lh_label_area,
-                   juce::Justification::centred);
+        g.drawText("LEFT HAND (Bass)", lh_label_area, juce::Justification::centred);
     }
     if (!rh_label_area.isEmpty()) {
-        g.drawText("RIGHT HAND (Treble)", rh_label_area,
-                   juce::Justification::centred);
+        g.drawText("RIGHT HAND (Treble)", rh_label_area, juce::Justification::centred);
     }
 
     if (!bellows_area.isEmpty()) {
         g.setColour(juce::Colour(45, 45, 45));
         g.fillRect(bellows_area);
 
-        g.setColour(pushing ? juce::Colour(80, 140, 220)
-                            : juce::Colour(220, 160, 60));
+        g.setColour(pushing ? juce::Colour(80, 140, 220) : juce::Colour(220, 160, 60));
         g.setFont(juce::Font(13.0f, juce::Font::bold));
         const juce::String arrow = pushing ? "><" : "<>";
 
-        for (float y = bellows_area.getY() + 20;
-             y < bellows_area.getBottom() - 20; y += 28) {
-            g.drawText(arrow, bellows_area.withY(y).withHeight(20),
-                       juce::Justification::centred);
+        for (float y = bellows_area.getY() + 20; y < bellows_area.getBottom() - 20; y += 28) {
+            g.drawText(arrow, bellows_area.withY(y).withHeight(20), juce::Justification::centred);
         }
     }
 

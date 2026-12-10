@@ -124,8 +124,7 @@ private:
     void build_layout();
     void update_hand_toggles();
     void update_active_buttons();
-    void draw_side(juce::Graphics&,
-                   const std::vector<ConcertinaButton>& buttons);
+    void draw_side(juce::Graphics&, const std::vector<ConcertinaButton>& buttons);
 
     ConcertinaProcessor& proc;
 
@@ -139,8 +138,7 @@ private:
     std::vector<ConcertinaButton> right_buttons; // treble (right hand)
     std::vector<ConcertinaButton> left_buttons; // bass   (left  hand)
 
-    bool pushing =
-        true; // cached each frame so update_active_buttons and draw_side agree
+    bool pushing = true; // cached each frame so update_active_buttons and draw_side agree
 
     bool draw_lh = true;
     bool draw_rh = true;
