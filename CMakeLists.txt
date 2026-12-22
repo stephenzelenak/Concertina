@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
 project(Concertina VERSION 1.0.0)
 
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 # ---- JUCE (fetched automatically; pin the tag to a known-good release) ---
 include(FetchContent)
 FetchContent_Declare(
