@@ -32,6 +32,47 @@ juce_add_plugin(Concertina
     PRODUCT_NAME             "Concertina"
 )
 
+option(CONCERTINA_RELEASE_BUILD "Build an official release" OFF)
+
+set(CONCERTINA_VERSION "${PROJECT_VERSION}")
+
+if(NOT CONCERTINA_RELEASE_BUILD)
+    string(APPEND CONCERTINA_VERSION "-dev")
+
+    find_package(Git QUIET)
+
+    if(Git_FOUND)
+        execute_process(
+            COMMAND ${GIT_EXECUTABLE} rev-list --count HEAD
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+            OUTPUT_VARIABLE GIT_COMMIT_COUNT
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+            RESULT_VARIABLE GIT_COUNT_RESULT
+        )
+
+        execute_process(
+            COMMAND ${GIT_EXECUTABLE} rev-parse --short=7 HEAD
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+            OUTPUT_VARIABLE GIT_COMMIT_HASH
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+            RESULT_VARIABLE GIT_HASH_RESULT
+        )
+
+        if(GIT_COUNT_RESULT EQUAL 0 AND GIT_HASH_RESULT EQUAL 0)
+            string(APPEND CONCERTINA_VERSION
+                ".${GIT_COMMIT_COUNT}+${GIT_COMMIT_HASH}")
+        endif()
+    endif()
+endif()
+
+target_compile_definitions(Concertina PRIVATE
+    CONCERTINA_VERSION="${CONCERTINA_VERSION}"
+)
+
+message(STATUS "Concertina version: ${CONCERTINA_VERSION}")
+
 # ---- Generate JuceHeader.h -------------------------------------------
 juce_generate_juce_header(Concertina)
 

@@ -9,6 +9,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Cache JUCE
         uses: actions/cache@v4
@@ -17,7 +19,7 @@ jobs:
           key: juce-windows-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure
-        run: cmake -B Build -S .
+        run: cmake -B Build -S . -DCONCERTINA_RELEASE_BUILD=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Build
         run: cmake --build Build --config Release --target Concertina_VST3
@@ -41,6 +43,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Cache JUCE
         uses: actions/cache@v4
@@ -49,7 +53,7 @@ jobs:
           key: juce-macos-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure
-        run: cmake -B Build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+        run: cmake -B Build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCONCERTINA_RELEASE_BUILD=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Build VST3
         run: cmake --build Build --target Concertina_VST3

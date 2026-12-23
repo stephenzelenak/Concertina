@@ -429,6 +429,13 @@ void ConcertinaEditor::paint(juce::Graphics& g)
 {
     g.fillAll(juce::Colour(25, 25, 25));
 
+    g.setColour(juce::Colour(110, 110, 110));
+    g.setFont(14.0f);
+
+    g.drawText(
+        CONCERTINA_VERSION, getLocalBounds().reduced(20).removeFromBottom(16),
+        juce::Justification::bottomRight);
+
     // Hand labels
     g.setColour(juce::Colour(160, 160, 160));
     g.setFont(16.0f);
