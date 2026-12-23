@@ -26,6 +26,11 @@ BinPackParameters: false
 AllowAllArgumentsOnNextLine: true
 AllowAllParametersOfDeclarationOnNextLine: false
 
+# Function return type wrapping
+AlwaysBreakAfterReturnType: None
+PenaltyReturnTypeOnItsOwnLine: 0
+IndentWrappedFunctionNames: false
+
 # Switch statements
 IndentCaseLabels: false
 
