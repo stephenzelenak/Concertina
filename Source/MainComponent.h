@@ -94,14 +94,20 @@ public:
     void changeProgramName(int, const juce::String&) override
     {}
 
-    void getStateInformation(juce::MemoryBlock&) override
-    {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    void setStateInformation(const void* data, int size_in_bytes) override;
 
-    void setStateInformation(const void*, int) override
-    {}
+    NoteSpelling get_note_spelling() const;
+    void set_note_spelling(NoteSpelling spelling);
+
+    bool get_draw_lh() const;
+    bool get_draw_rh() const;
+
+    void set_draw_lh(bool visible);
+    void set_draw_rh(bool visible);
 
     //--- State read by the editor (thread-safe) ---
-    std::atomic<bool> is_pushing{true};
+    std::atomic<bool> is_pushing{false};
 
     // Call from the message thread only (protected by lock)
     juce::SortedSet<int> get_held_notes() const
@@ -112,6 +118,10 @@ public:
 
 private:
     std::atomic<int> tuning_offset = 0;
+    std::atomic<NoteSpelling> note_spelling = NoteSpelling::Sharps;
+
+    std::atomic<bool> draw_lh{true};
+    std::atomic<bool> draw_rh{true};
 
     juce::Synthesiser synth;
     juce::SortedSet<int> held_notes;
@@ -152,14 +162,12 @@ private:
     std::vector<ConcertinaButton> right_buttons; // treble (right hand)
     std::vector<ConcertinaButton> left_buttons; // bass   (left  hand)
 
-    bool pushing = true; // cached each frame so update_active_buttons and draw_side agree
+    bool pushing = false; // cached each frame so update_active_buttons and draw_side agree
 
     bool draw_lh = true;
     bool draw_rh = true;
 
-    NoteSpelling note_spelling = NoteSpelling::Sharps;
-
-    juce::TextButton toggle_btn{"PUSH"};
+    juce::TextButton toggle_btn{"PULL"};
     juce::TextButton toggle_rh_btn{"Hide Right"};
     juce::TextButton toggle_lh_btn{"Hide Left"};
 

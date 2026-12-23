@@ -243,7 +243,10 @@ void build_side(
 
 ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     : AudioProcessorEditor(p),
-      proc(p)
+      proc(p),
+      draw_lh(p.get_draw_lh()),
+      draw_rh(p.get_draw_rh())
+
 {
     setSize(1280, 720);
     setResizable(true, true);
@@ -255,15 +258,13 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
     };
 
     addAndMakeVisible(toggle_lh_btn);
-    toggle_lh_btn.onClick = [this] {
-        draw_lh = !draw_lh;
-        update_hand_toggles();
+    toggle_lh_btn.onClick = [this]() {
+        proc.set_draw_lh(!draw_lh);
     };
 
     addAndMakeVisible(toggle_rh_btn);
-    toggle_rh_btn.onClick = [this] {
-        draw_rh = !draw_rh;
-        update_hand_toggles();
+    toggle_rh_btn.onClick = [this]() {
+        proc.set_draw_rh(!draw_rh);
     };
 
     tuning_selector.addSectionHeading("Standard Tunings");
@@ -303,16 +304,20 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
 
     addAndMakeVisible(tuning_selector);
 
-    flats_toggle.setToggleState(note_spelling == NoteSpelling::Flats, juce::dontSendNotification);
+    flats_toggle.setToggleState(
+        proc.get_note_spelling() == NoteSpelling::Flats, juce::dontSendNotification);
 
     flats_toggle.onClick = [this]() {
-        note_spelling = flats_toggle.getToggleState() ? NoteSpelling::Flats : NoteSpelling::Sharps;
+        proc.set_note_spelling(
+            flats_toggle.getToggleState() ? NoteSpelling::Flats : NoteSpelling::Sharps);
 
         repaint();
     };
 
     addAndMakeVisible(flats_toggle);
 
+    update_hand_toggles();
+    timerCallback();
     startTimerHz(30);
 }
 
@@ -360,6 +365,26 @@ void ConcertinaEditor::timerCallback()
 {
     pushing = proc.is_pushing.load();
     toggle_btn.setButtonText(pushing ? "PUSH" : "PULL");
+
+    const int tuning_id = proc.get_tuning_offset() + 13;
+
+    if (tuning_selector.getSelectedId() != tuning_id) {
+        tuning_selector.setSelectedId(tuning_id, juce::dontSendNotification);
+    }
+
+    flats_toggle.setToggleState(
+        proc.get_note_spelling() == NoteSpelling::Flats, juce::dontSendNotification);
+
+    const bool lh = proc.get_draw_lh();
+    const bool rh = proc.get_draw_rh();
+
+    if (draw_lh != lh || draw_rh != rh) {
+        draw_lh = lh;
+        draw_rh = rh;
+
+        update_hand_toggles();
+    }
+
     update_active_buttons();
     repaint();
 }
@@ -367,6 +392,7 @@ void ConcertinaEditor::timerCallback()
 void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<ConcertinaButton>& buttons)
 {
     const auto offset = proc.get_tuning_offset();
+    const auto spelling = proc.get_note_spelling();
 
     for (const auto& b : buttons) {
         const int base_note = pushing ? b.push_note : b.pull_note;
@@ -376,7 +402,7 @@ void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<Concertina
         }
 
         const int note = base_note + offset;
-        const auto note_name = midi_note_to_name(note, note_spelling);
+        const auto note_name = midi_note_to_name(note, spelling);
 
         const auto circle = juce::Rectangle<float>(b.r * 2, b.r * 2).withCentre({b.x, b.y});
 

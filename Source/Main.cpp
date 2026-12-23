@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "juce_core/juce_core.h"
 
 namespace {
 struct SineSound : public juce::SynthesiserSound
@@ -164,6 +165,76 @@ void ConcertinaProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     }
 
     synth.renderNextBlock(buffer, filtered, 0, buffer.getNumSamples());
+}
+
+void ConcertinaProcessor::getStateInformation(juce::MemoryBlock& dest_data)
+{
+    juce::XmlElement state("ConcertinaState");
+
+    state.setAttribute("version", 1);
+    state.setAttribute("tuning_offset", get_tuning_offset());
+    state.setAttribute("is_pushing", is_pushing.load());
+    state.setAttribute("prefer_flats", get_note_spelling() == NoteSpelling::Flats);
+    state.setAttribute("draw_lh", get_draw_lh());
+    state.setAttribute("draw_rh", get_draw_rh());
+
+    copyXmlToBinary(state, dest_data);
+}
+
+void ConcertinaProcessor::setStateInformation(const void* data, int size_in_bytes)
+{
+    const auto state = getXmlFromBinary(data, size_in_bytes);
+
+    if (!state || !state->hasTagName("ConcertinaState")) {
+        return;
+    }
+
+    set_tuning_offset(state->getIntAttribute("tuning_offset", 0));
+    is_pushing.store(state->getBoolAttribute("is_pushing", false));
+
+    set_note_spelling(
+        state->getBoolAttribute("prefer_flats", false) ? NoteSpelling::Flats
+                                                       : NoteSpelling::Sharps);
+    bool lh = state->getBoolAttribute("draw_lh", true);
+    bool rh = state->getBoolAttribute("draw_rh", true);
+
+    if (!lh && !rh) {
+        lh = true;
+        rh = true;
+    }
+
+    set_draw_lh(lh);
+    set_draw_rh(rh);
+}
+
+NoteSpelling ConcertinaProcessor::get_note_spelling() const
+{
+    return note_spelling.load();
+}
+
+void ConcertinaProcessor::set_note_spelling(NoteSpelling spelling)
+{
+    note_spelling.store(spelling);
+}
+
+bool ConcertinaProcessor::get_draw_lh() const
+{
+    return draw_lh.load();
+}
+
+bool ConcertinaProcessor::get_draw_rh() const
+{
+    return draw_rh.load();
+}
+
+void ConcertinaProcessor::set_draw_lh(bool visible)
+{
+    draw_lh.store(visible);
+}
+
+void ConcertinaProcessor::set_draw_rh(bool visible)
+{
+    draw_rh.store(visible);
 }
 
 juce::AudioProcessorEditor* ConcertinaProcessor::createEditor()
