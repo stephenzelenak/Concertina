@@ -5,6 +5,8 @@
 #include <format>
 #include <string_view>
 
+namespace {
+
 // Chemnitzer Concertina note layout
 // Source: 52-Button Chemnitzer keyboard diagram (Theodore Kloba, 2000)
 // Each entry is { push_note, pull_note } in MIDI numbers (middle C = 60).
@@ -24,7 +26,7 @@
 //
 // Button labels are the physical markings on the instrument.
 // Each entry = { push_note, pull_note }.
-static const int RH[3][10][2] = {
+constexpr int RH[3][10][2] = {
     {
         // Row 0 — top (9 buttons):  +  2/0  1/0  1  2  3  4  0  16
         {65, 62}, // + :   F4 / D4
@@ -72,7 +74,7 @@ static const int RH[3][10][2] = {
 //  Col 1:          mid-upper bass
 //  Col 2:          main bass range (most buttons)
 //  Col 3 (outer):  lower bass
-static const int LH[4][7][2] = {
+constexpr int LH[4][7][2] = {
     {// Row 0 — top (5 buttons):  1/2  2/3  3/4  4/0  +
      {62, 57}, // 1/2:  d  / A   = D4 / A3
      {58, 67}, // 2/3:  A# / g   = A#3/ G4
@@ -109,10 +111,8 @@ static const int LH[4][7][2] = {
      {0, 0}},
 };
 
-static const int RH_ROW_COUNT[3] = {9, 10, 9};
-static const int LH_ROW_COUNT[4] = {5, 6, 7, 6};
-
-namespace {
+constexpr int RH_ROW_COUNT[3] = {9, 10, 9};
+constexpr int LH_ROW_COUNT[4] = {5, 6, 7, 6};
 
 constexpr std::string_view midi_note_to_name(int note, NoteSpelling spelling = NoteSpelling::Sharps)
 {
@@ -162,7 +162,7 @@ std::string tuning_offset_to_name(int offset)
 }
 
 template <size_t rows, size_t cols>
-static void build_side(
+void build_side(
     const int (&notes)[rows][cols][2],
     const int (&row_counts)[rows],
     juce::Rectangle<float> area,
@@ -295,7 +295,7 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
             return;
         }
 
-        proc.set_tuning_offset(tuning_selector.getSelectedId() - 13);
+        proc.set_tuning_offset(id - 13);
 
         update_active_buttons();
         repaint();
