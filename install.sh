@@ -2,7 +2,17 @@
 set -e
 cd "$(dirname "$0")"
 
-rm -rf ~/Library/Audio/Plug-Ins/Components/Concertina.component
-cp -ri Concertina.component ~/Library/Audio/Plug-Ins/Components/
-xattr -cr ~/Library/Audio/Plug-Ins/Components/Concertina.component
+DEST="$HOME/Library/Audio/Plug-Ins/Components"
+PLUGIN="Concertina.component"
+
+if [ ! -d "$PLUGIN" ]; then
+    echo "ERROR: Concertina.component not found."
+    exit 1
+fi
+
+mkdir -p "$DEST"
+rm -rf "$DEST/$PLUGIN"
+cp -R "$PLUGIN" "$DEST/"
+xattr -cr "$DEST/$PLUGIN"
+
 echo "Done! Restart Logic Pro and scan for new plugins."
