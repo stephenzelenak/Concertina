@@ -1,5 +1,8 @@
 #pragma once
+#include "juce_gui_basics/juce_gui_basics.h"
+
 #include <JuceHeader.h>
+#include <atomic>
 
 // One button on the concertina; produces a different note depending on bellows
 // direction.
@@ -10,6 +13,12 @@ struct ConcertinaButton
     float x, y; // screen position (pixels)
     float r = 20.f; // radius (pixels)
     bool active = false;
+};
+
+enum class NoteSpelling
+{
+    Sharps,
+    Flats
 };
 
 // ============================================================
@@ -23,6 +32,9 @@ class ConcertinaProcessor : public juce::AudioProcessor
 public:
     ConcertinaProcessor();
     ~ConcertinaProcessor() override;
+
+    void set_tuning_offset(int semitones);
+    int get_tuning_offset() const;
 
     //--- AudioProcessor overrides ---
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -99,6 +111,8 @@ public:
     }
 
 private:
+    std::atomic<int> tuning_offset = 0;
+
     juce::Synthesiser synth;
     juce::SortedSet<int> held_notes;
     mutable juce::CriticalSection lock;
@@ -143,9 +157,14 @@ private:
     bool draw_lh = true;
     bool draw_rh = true;
 
+    NoteSpelling note_spelling = NoteSpelling::Sharps;
+
     juce::TextButton toggle_btn{"PUSH"};
     juce::TextButton toggle_rh_btn{"Hide Right"};
     juce::TextButton toggle_lh_btn{"Hide Left"};
+
+    juce::ComboBox tuning_selector;
+    juce::ToggleButton flats_toggle{"Prefer Flats"};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ConcertinaEditor)
 };

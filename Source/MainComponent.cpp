@@ -1,5 +1,10 @@
 #include "MainComponent.h"
 
+#include "juce_graphics/juce_graphics.h"
+
+#include <format>
+#include <string_view>
+
 // Chemnitzer Concertina note layout
 // Source: 52-Button Chemnitzer keyboard diagram (Theodore Kloba, 2000)
 // Each entry is { push_note, pull_note } in MIDI numbers (middle C = 60).
@@ -107,40 +112,55 @@ static const int LH[4][7][2] = {
 static const int RH_ROW_COUNT[3] = {9, 10, 9};
 static const int LH_ROW_COUNT[4] = {5, 6, 7, 6};
 
-ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
-    : AudioProcessorEditor(p),
-      proc(p)
-{
-    setSize(1280, 720);
-    setResizable(true, true);
-    setResizeLimits(520, 360, 4096, 2160);
-
-    addAndMakeVisible(toggle_btn);
-    toggle_btn.onClick = [this] {
-        proc.is_pushing = !proc.is_pushing.load();
-    };
-
-    addAndMakeVisible(toggle_lh_btn);
-    toggle_lh_btn.onClick = [this] {
-        draw_lh = !draw_lh;
-        update_hand_toggles();
-    };
-
-    addAndMakeVisible(toggle_rh_btn);
-    toggle_rh_btn.onClick = [this] {
-        draw_rh = !draw_rh;
-        update_hand_toggles();
-    };
-
-    startTimerHz(30);
-}
-
-ConcertinaEditor::~ConcertinaEditor()
-{
-    stopTimer();
-}
-
 namespace {
+
+constexpr std::string_view midi_note_to_name(int note, NoteSpelling spelling = NoteSpelling::Sharps)
+{
+    constexpr std::array<std::string_view, 12> sharps = {"C",  "C#", "D",  "D#", "E",  "F",
+                                                         "F#", "G",  "G#", "A",  "A#", "B"};
+
+    constexpr std::array<std::string_view, 12> flats = {"C",  "Db", "D",  "Eb", "E",  "F",
+                                                        "Gb", "G",  "Ab", "A",  "Bb", "B"};
+
+    if (note < 0 || note > 127) {
+        return {};
+    }
+
+    const auto index = static_cast<size_t>(note) % 12;
+
+    switch (spelling) {
+    case NoteSpelling::Sharps:
+        return sharps[index];
+
+    case NoteSpelling::Flats:
+        return flats[index];
+    }
+
+    return {};
+}
+
+std::string tuning_offset_to_name(int offset)
+{
+    switch (offset) {
+    case 0:
+        return "C (5-press A)";
+    case -2:
+        return "Bb (5-press G)";
+    case 3:
+        return "Eb (5-press C)";
+    case -4:
+        return "Ab (5-press F)";
+    case 1:
+        return "Db (5-press Bb)";
+    case 5:
+        return "F (5-press D)";
+    }
+
+    const auto name = midi_note_to_name(60 + offset, NoteSpelling::Flats);
+
+    return std::format("{} ({:+d})", name, offset);
+}
+
 template <size_t rows, size_t cols>
 static void build_side(
     const int (&notes)[rows][cols][2],
@@ -218,7 +238,88 @@ static void build_side(
         b.r = BTN_R * scale;
     }
 }
+
 } // namespace
+
+ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
+    : AudioProcessorEditor(p),
+      proc(p)
+{
+    setSize(1280, 720);
+    setResizable(true, true);
+    setResizeLimits(520, 360, 4096, 2160);
+
+    addAndMakeVisible(toggle_btn);
+    toggle_btn.onClick = [this] {
+        proc.is_pushing = !proc.is_pushing.load();
+    };
+
+    addAndMakeVisible(toggle_lh_btn);
+    toggle_lh_btn.onClick = [this] {
+        draw_lh = !draw_lh;
+        update_hand_toggles();
+    };
+
+    addAndMakeVisible(toggle_rh_btn);
+    toggle_rh_btn.onClick = [this] {
+        draw_rh = !draw_rh;
+        update_hand_toggles();
+    };
+
+    tuning_selector.addSectionHeading("Standard Tunings");
+
+    for (const int offset : {0, -2, 3, -4}) {
+        tuning_selector.addItem(juce::String(tuning_offset_to_name(offset)), offset + 13);
+    }
+
+    tuning_selector.addSeparator();
+    tuning_selector.addSectionHeading("Less Common Tunings");
+
+    for (const int offset : {1, 5}) {
+        tuning_selector.addItem(juce::String(tuning_offset_to_name(offset)), offset + 13);
+    }
+
+    tuning_selector.addSeparator();
+    tuning_selector.addSectionHeading("Other Tunings");
+
+    for (const int offset : {-11, -10, -9}) {
+        tuning_selector.addItem(juce::String(tuning_offset_to_name(offset)), offset + 13);
+    }
+
+    tuning_selector.setSelectedId(proc.get_tuning_offset() + 13, juce::dontSendNotification);
+
+    tuning_selector.onChange = [this]() {
+        const int id = tuning_selector.getSelectedId();
+
+        if (id == 0) {
+            return;
+        }
+
+        proc.set_tuning_offset(tuning_selector.getSelectedId() - 13);
+
+        update_active_buttons();
+        repaint();
+    };
+
+    addAndMakeVisible(tuning_selector);
+
+    flats_toggle.setToggleState(note_spelling == NoteSpelling::Flats, juce::dontSendNotification);
+
+    flats_toggle.onClick = [this]() {
+        note_spelling = flats_toggle.getToggleState() ? NoteSpelling::Flats : NoteSpelling::Sharps;
+
+        repaint();
+    };
+
+    addAndMakeVisible(flats_toggle);
+
+    startTimerHz(30);
+}
+
+ConcertinaEditor::~ConcertinaEditor()
+{
+    stopTimer();
+}
 
 void ConcertinaEditor::build_layout()
 {
@@ -242,13 +343,16 @@ void ConcertinaEditor::update_hand_toggles()
 void ConcertinaEditor::update_active_buttons()
 {
     auto held = proc.get_held_notes();
+    const auto offset = proc.get_tuning_offset();
 
     for (auto& b : right_buttons) {
-        b.active = held.contains(pushing ? b.push_note : b.pull_note);
+        const auto note = pushing ? b.push_note : b.pull_note;
+        b.active = note != 0 && held.contains(note + offset);
     }
 
     for (auto& b : left_buttons) {
-        b.active = held.contains(pushing ? b.push_note : b.pull_note);
+        const auto note = pushing ? b.push_note : b.pull_note;
+        b.active = note != 0 && held.contains(note + offset);
     }
 }
 
@@ -262,12 +366,17 @@ void ConcertinaEditor::timerCallback()
 
 void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<ConcertinaButton>& buttons)
 {
+    const auto offset = proc.get_tuning_offset();
 
     for (const auto& b : buttons) {
-        int note = pushing ? b.push_note : b.pull_note;
-        if (note == 0) {
+        const int base_note = pushing ? b.push_note : b.pull_note;
+
+        if (base_note == 0) {
             continue;
         }
+
+        const int note = base_note + offset;
+        const auto note_name = midi_note_to_name(note, note_spelling);
 
         const auto circle = juce::Rectangle<float>(b.r * 2, b.r * 2).withCentre({b.x, b.y});
 
@@ -279,9 +388,8 @@ void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<Concertina
 
         g.setColour(juce::Colours::white);
         g.setFont(b.r * 0.5f);
-        g.drawText(
-            juce::MidiMessage::getMidiNoteName(note, true, false, 4), circle,
-            juce::Justification::centred);
+
+        g.drawText(note_name.data(), circle, juce::Justification::centred);
     }
 }
 
@@ -331,8 +439,12 @@ void ConcertinaEditor::paint(juce::Graphics& g)
 
 void ConcertinaEditor::resized()
 {
-    auto area = getLocalBounds().toFloat().reduced(20); // margin
-    auto bottom = area.removeFromBottom(60); // push/pull button strip
+    auto area = getLocalBounds().toFloat().reduced(20);
+    auto bottom = area.removeFromBottom(60);
+    auto toolbar = area.removeFromTop(26);
+
+    // Space between the toolbar and keyboards
+    area.removeFromTop(10);
 
     constexpr float BELLOWS_W = 44.0f;
 
@@ -346,10 +458,10 @@ void ConcertinaEditor::resized()
         bellows_area = area.removeFromLeft(BELLOWS_W);
         rh_area = area;
     } else if (draw_lh) {
-        bellows_area = area.removeFromRight(BELLOWS_W); // inner side of LH
+        bellows_area = area.removeFromRight(BELLOWS_W);
         lh_area = area;
     } else if (draw_rh) {
-        bellows_area = area.removeFromLeft(BELLOWS_W); // inner side of RH
+        bellows_area = area.removeFromLeft(BELLOWS_W);
         rh_area = area;
     }
 
@@ -364,6 +476,12 @@ void ConcertinaEditor::resized()
 
     lh_label_area = lh_area.removeFromTop(30);
     rh_label_area = rh_area.removeFromTop(30);
+
+    tuning_selector.setBounds(toolbar.removeFromLeft(145).toNearestInt());
+
+    toolbar.removeFromLeft(10);
+
+    flats_toggle.setBounds(toolbar.removeFromLeft(140).toNearestInt());
 
     build_layout();
 }

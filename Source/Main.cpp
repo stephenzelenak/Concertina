@@ -88,6 +88,20 @@ ConcertinaProcessor::ConcertinaProcessor()
 ConcertinaProcessor::~ConcertinaProcessor()
 {}
 
+void ConcertinaProcessor::set_tuning_offset(int semitones)
+{
+    if (semitones > 12 || semitones < -12) {
+        return;
+    }
+
+    tuning_offset.store(semitones);
+}
+
+int ConcertinaProcessor::get_tuning_offset() const
+{
+    return tuning_offset.load();
+}
+
 void ConcertinaProcessor::prepareToPlay(double sampleRate, int /*block*/)
 {
     synth.setCurrentPlaybackSampleRate(sampleRate);
@@ -113,6 +127,22 @@ void ConcertinaProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
 
     for (auto meta : midi) {
         auto msg = meta.getMessage();
+
+        if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
+            {
+                juce::ScopedLock sl(lock);
+                held_notes.clear();
+            }
+
+            filtered.addEvent(msg, meta.samplePosition);
+            continue;
+        }
+
+        if (!msg.isNoteOnOrOff()) {
+            filtered.addEvent(msg, meta.samplePosition);
+            continue;
+        }
+
         const int note = msg.getNoteNumber();
 
         if (note == NOTE_PULL || note == NOTE_PUSH) {
