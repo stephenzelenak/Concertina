@@ -1,8 +1,9 @@
 #pragma once
-#include "juce_gui_basics/juce_gui_basics.h"
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <string_view>
+#include <vector>
 
 // One button on the concertina; produces a different note depending on bellows
 // direction.
@@ -10,6 +11,7 @@ struct ConcertinaButton
 {
     int push_note; // MIDI note when bellows push out
     int pull_note; // MIDI note when bellows pull in
+    std::string_view label;
     float x, y; // screen position (pixels)
     float r = 20.f; // radius (pixels)
     bool active = false;
@@ -17,8 +19,14 @@ struct ConcertinaButton
 
 enum class NoteSpelling
 {
-    Sharps,
-    Flats
+    Sharps = 0,
+    Flats = 1
+};
+
+enum class LabelMode
+{
+    Note = 0,
+    Button = 1
 };
 
 // ============================================================
@@ -100,6 +108,9 @@ public:
     NoteSpelling get_note_spelling() const;
     void set_note_spelling(NoteSpelling spelling);
 
+    LabelMode get_label_mode() const;
+    void set_label_mode(LabelMode mode);
+
     bool get_draw_lh() const;
     bool get_draw_rh() const;
 
@@ -119,6 +130,7 @@ public:
 private:
     std::atomic<int> tuning_offset = 0;
     std::atomic<NoteSpelling> note_spelling = NoteSpelling::Sharps;
+    std::atomic<LabelMode> label_mode = LabelMode::Note;
 
     std::atomic<bool> draw_lh{true};
     std::atomic<bool> draw_rh{true};
@@ -147,6 +159,7 @@ public:
 private:
     void build_layout();
     void update_hand_toggles();
+    void update_label_controls();
     void update_active_buttons();
     void draw_side(juce::Graphics&, const std::vector<ConcertinaButton>& buttons);
 
@@ -173,6 +186,8 @@ private:
 
     juce::ComboBox tuning_selector;
     juce::ToggleButton flats_toggle{"Prefer Flats"};
+
+    juce::ToggleButton label_toggle{"Prefer Button Labels"};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ConcertinaEditor)
 };

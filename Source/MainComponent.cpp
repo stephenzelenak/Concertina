@@ -1,119 +1,111 @@
 #include "MainComponent.h"
 
-#include "juce_graphics/juce_graphics.h"
-
+#include <algorithm>
+#include <array>
 #include <format>
 #include <string_view>
 
 namespace {
 
+struct ButtonDefinition
+{
+    int push_note;
+    int pull_note;
+    std::string_view label;
+};
+
 // Chemnitzer Concertina note layout
 // Source: 52-Button Chemnitzer keyboard diagram (Theodore Kloba, 2000)
-// Each entry is { push_note, pull_note } in MIDI numbers (middle C = 60).
+// Each entry is { push_note, pull_note, label } in MIDI numbers (middle C = 60).
 //
 // Layout:
 //   Right hand: 3 rows, 9 / 10 / 9 buttons
 //   Left  hand: 4 rows, 5 / 6 / 7 / 6 buttons
-
-// ---- Right hand -------------------------------------------------------
-
-//  [row][button] = { push_note, pull_note }
-// Note encoding (MIDI, middle C = C4 = 60):
-//   RH Capital = octave 4  (e.g. G = G4 = 67)
-//   RH lowercase = octave 5  (e.g. g = G5 = 79)
-//   RH backtick  = octave 6  (e.g. g` = G6 = 91)
-//   LH is one octave lower throughout (Cap=3, lower=4, tick=5)
 //
-// Button labels are the physical markings on the instrument.
-// Each entry = { push_note, pull_note }.
-constexpr int RH[3][10][2] = {
+// ---- Right hand -------------------------------------------------------
+constexpr ButtonDefinition RH[3][10] = {
     {
-        // Row 0 — top (9 buttons):  +  2/0  1/0  1  2  3  4  0  16
-        {65, 62}, // + :   F4 / D4
-        {72, 79}, // 2/0:  C5 / G5
-        {66, 67}, // 1/0:  F#4/ G4
-        {67, 66}, // 1  :  G4 / F#4
-        {71, 69}, // 2  :  B4 / A4
-        {74, 72}, // 3  :  D5 / C5
-        {79, 76}, // 4  :  G5 / E5
-        {77, 84}, // 0  :  F5 / C6
-        {84, 88}, // 16 :  C6 / E6
-        {0, 0} // (padding)
+        // Row 0 - top (9 buttons)
+        {65, 62, "+"},
+        {72, 79, "2/0"},
+        {66, 67, "1/0"},
+        {67, 66, "1"},
+        {71, 69, "2"},
+        {74, 72, "3"},
+        {79, 76, "4"},
+        {77, 84, "0"},
+        {84, 88, "16"},
+        {0, 0, ""} // padding
     },
     {
-        // Row 1 — middle (10 buttons):  *  4/0  3/0  5  6  7  8  9  15  18
-        {62, 65}, // *  :  D4 / F4
-        {68, 64}, // 4/0:  G#4/ E4
-        {64, 70}, // 3/0:  E4 / A#4
-        {69, 68}, // 5  :  A4 / G#4
-        {73, 71}, // 6  :  C#5/ B4
-        {76, 74}, // 7  :  E5 / D5
-        {81, 78}, // 8  :  A5 / F#5
-        {85, 80}, // 9  :  C#6/ G#5
-        {82, 83}, // 15 :  A#5/ B5
-        {89, 90} // 18 :  F6 / F#6
+        // Row 1 - middle (10 buttons)
+        {62, 65, "*"},
+        {68, 64, "4/0"},
+        {64, 70, "3/0"},
+        {69, 68, "5"},
+        {73, 71, "6"},
+        {76, 74, "7"},
+        {81, 78, "8"},
+        {85, 80, "9"},
+        {82, 83, "15"},
+        {89, 90, "18"},
     },
     {
-        // Row 2 — bottom (9 buttons):  ∅  6/0  5/0  10  11  12  13  14  17
-        {61, 60}, // ∅  :  C#4/ C4
-        {75, 77}, // 6/0:  D#5/ F5
-        {78, 73}, // 5/0:  F#5/ C#5
-        {70, 75}, // 10 :  A#4/ D#5
-        {80, 63}, // 11 :  G#5/ D#4
-        {83, 81}, // 12 :  B5 / A5
-        {88, 85}, // 13 :  E6 / C#6
-        {86, 86}, // 14 :  D6 / D6   (unisonoric)
-        {87, 82}, // 17 :  D#6/ A#5
-        {0, 0} // (padding)
+        // Row 2 - bottom (9 buttons)
+        {61, 60, "∅"},
+        {75, 77, "6/0"},
+        {78, 73, "5/0"},
+        {70, 75, "10"},
+        {80, 63, "11"},
+        {83, 81, "12"},
+        {88, 85, "13"},
+        {86, 86, "14"},
+        {87, 82, "17"},
+        {0, 0, ""} // padding
     },
 };
 
 // ---- Left hand --------------------------------------------------------
-
-//  Col 0 (inner):  upper bass range
-//  Col 1:          mid-upper bass
-//  Col 2:          main bass range (most buttons)
-//  Col 3 (outer):  lower bass
-constexpr int LH[4][7][2] = {
+constexpr ButtonDefinition LH[4][7] = {
     {
-        // Row 0 — top (5 buttons):  1/2  2/3  3/4  4/0  +
-        {50, 45}, // 1/2:  d  / A   = D3 / A2
-        {46, 55}, // 2/3:  A# / g   = A#2/ G3
-        {60, 51}, // 3/4:  c` / d#  = C4 / D#3
-        {49, 65}, // 4/0:  c# / f`  = C#3/ F4
-        {54, 58}, // +  :  f# / a#  = F#3/ A#3
-        {0, 0},
-        {0, 0},
+        // Row 0 - top (5 buttons)
+        {50, 45, "1/2"},
+        {46, 55, "2/3"},
+        {60, 51, "3/4"},
+        {49, 65, "4/0"},
+        {54, 58, "+"},
+        {0, 0, ""}, // padding
+        {0, 0, ""}, // padding
     },
     {
-        // Row 1 — upper middle (6 buttons):  1  2  3  4  0  2/0
-        {43, 50}, // 1  :  G  / d   = G2 / D3
-        {55, 57}, // 2  :  g  / a   = G3 / A3
-        {59, 60}, // 3  :  b  / c`  = B3 / C4
-        {62, 64}, // 4  :  d` / e`  = D4 / E4
-        {65, 48}, // 0  :  f` / c   = F4 / C3
-        {41, 43}, // 2/0:  F  / G   = F2 / G2
-        {0, 0},
+        // Row 1 - upper (6 buttons)
+        {43, 50, "1"},
+        {55, 57, "2"},
+        {59, 60, "3"},
+        {62, 64, "4"},
+        {65, 48, "0"},
+        {41, 43, "2/0"},
+        {0, 0, ""}, // padding
     },
     {
-        // Row 2 — lower middle (7 buttons):  5  6  7  8  9  1/0  0/0
-        {45, 52}, // 5  :  A  / e   = A2 / E3
-        {52, 56}, // 6  :  e  / g#  = E3 / G#3
-        {57, 59}, // 7  :  a  / b   = A3 / B3
-        {61, 62}, // 8  :  c#`/ d`  = C#4/ D4
-        {64, 66}, // 9  :  e` / f#` = E4 / F#4
-        {58, 54}, // 1/0:  a# / f#  = A#3/ F#3
-        {56, 53}, // 0/0:  g# / f   = G#3/ F3
+        // Row 2 - lower middle (7 buttons)
+        {45, 52, "5"},
+        {52, 56, "6"},
+        {57, 59, "7"},
+        {61, 62, "8"},
+        {64, 66, "9"},
+        {58, 54, "1/0"},
+        {56, 53, "0/0"},
     },
     {
-        // Row 3 — bottom / outer (6 buttons):  10  11  12  13  14  3/0
-        {40, 47}, // 10 :  E  / B   = E2 / B2
-        {64, 66}, // 11 :  e` / f#` = E4 / F#4
-        {68, 69}, // 12 :  g#`/ a`  = G#4/ A4
-        {59, 63}, // 13 :  b  / d#` = B3 / D#4
-        {53, 61}, // 14 :  f  / c#` = F3 / C#4
-        {48, 49}, // 3/0:  c  / c#  = C3 / C#3
-        {0, 0},
+        // Row 3 - bottom / outer (6 buttons)
+        {40, 47, "10"},
+        {64, 66, "11"},
+        {68, 69, "12"},
+        {59, 63, "13"},
+        {53, 61, "14"},
+        {48, 49, "3/0"},
+        {0, 0, ""}, // padding
     },
 };
 
@@ -169,7 +161,7 @@ std::string tuning_offset_to_name(int offset)
 
 template <size_t rows, size_t cols>
 void build_side(
-    const int (&notes)[rows][cols][2],
+    const ButtonDefinition (&notes)[rows][cols],
     const int (&row_counts)[rows],
     juce::Rectangle<float> area,
     std::vector<ConcertinaButton>& out)
@@ -201,8 +193,9 @@ void build_side(
 
         for (int i = 0; i < count; ++i) {
             ConcertinaButton b;
-            b.push_note = notes[row][i][0];
-            b.pull_note = notes[row][i][1];
+            b.push_note = notes[row][i].push_note;
+            b.pull_note = notes[row][i].pull_note;
+            b.label = notes[row][i].label;
 
             float center_index = (count - 1) * 0.5f;
             float dist_from_center = (float)i - center_index;
@@ -293,6 +286,8 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
         tuning_selector.addItem(juce::String(tuning_offset_to_name(offset)), offset + 13);
     }
 
+    addAndMakeVisible(tuning_selector);
+
     tuning_selector.setSelectedId(proc.get_tuning_offset() + 13, juce::dontSendNotification);
 
     tuning_selector.onChange = [this]() {
@@ -308,19 +303,24 @@ ConcertinaEditor::ConcertinaEditor(ConcertinaProcessor& p)
         repaint();
     };
 
-    addAndMakeVisible(tuning_selector);
-
-    flats_toggle.setToggleState(
-        proc.get_note_spelling() == NoteSpelling::Flats, juce::dontSendNotification);
+    addAndMakeVisible(flats_toggle);
 
     flats_toggle.onClick = [this]() {
         proc.set_note_spelling(
             flats_toggle.getToggleState() ? NoteSpelling::Flats : NoteSpelling::Sharps);
 
+        update_label_controls();
         repaint();
     };
 
-    addAndMakeVisible(flats_toggle);
+    addAndMakeVisible(label_toggle);
+
+    label_toggle.onClick = [this]() {
+        proc.set_label_mode(label_toggle.getToggleState() ? LabelMode::Button : LabelMode::Note);
+
+        update_label_controls();
+        repaint();
+    };
 
     update_hand_toggles();
     timerCallback();
@@ -351,6 +351,18 @@ void ConcertinaEditor::update_hand_toggles()
     repaint();
 }
 
+void ConcertinaEditor::update_label_controls()
+{
+    const LabelMode mode = proc.get_label_mode();
+
+    label_toggle.setToggleState(mode == LabelMode::Button, juce::dontSendNotification);
+
+    flats_toggle.setToggleState(
+        proc.get_note_spelling() == NoteSpelling::Flats, juce::dontSendNotification);
+
+    flats_toggle.setEnabled(mode == LabelMode::Note);
+}
+
 void ConcertinaEditor::update_active_buttons()
 {
     auto held = proc.get_held_notes();
@@ -378,9 +390,6 @@ void ConcertinaEditor::timerCallback()
         tuning_selector.setSelectedId(tuning_id, juce::dontSendNotification);
     }
 
-    flats_toggle.setToggleState(
-        proc.get_note_spelling() == NoteSpelling::Flats, juce::dontSendNotification);
-
     const bool lh = proc.get_draw_lh();
     const bool rh = proc.get_draw_rh();
 
@@ -391,6 +400,7 @@ void ConcertinaEditor::timerCallback()
         update_hand_toggles();
     }
 
+    update_label_controls();
     update_active_buttons();
     repaint();
 }
@@ -399,6 +409,7 @@ void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<Concertina
 {
     const auto offset = proc.get_tuning_offset();
     const auto spelling = proc.get_note_spelling();
+    const auto mode = proc.get_label_mode();
 
     for (const auto& b : buttons) {
         const int base_note = pushing ? b.push_note : b.pull_note;
@@ -421,7 +432,12 @@ void ConcertinaEditor::draw_side(juce::Graphics& g, const std::vector<Concertina
         g.setColour(juce::Colours::white);
         g.setFont(b.r * 0.5f);
 
-        g.drawText(note_name.data(), circle, juce::Justification::centred);
+        const auto label = mode == LabelMode::Button
+                               ? juce::String::fromUTF8(
+                                     b.label.data(), static_cast<int>(b.label.size()))
+                               : juce::String(note_name.data());
+
+        g.drawText(label, circle, juce::Justification::centred);
     }
 }
 
@@ -520,7 +536,11 @@ void ConcertinaEditor::resized()
 
     toolbar.removeFromLeft(10);
 
-    flats_toggle.setBounds(toolbar.removeFromLeft(140).toNearestInt());
+    flats_toggle.setBounds(toolbar.removeFromLeft(100).toNearestInt());
+
+    toolbar.removeFromLeft(10);
+
+    label_toggle.setBounds(toolbar.removeFromLeft(160).toNearestInt());
 
     build_layout();
 }

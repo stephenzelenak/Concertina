@@ -1,5 +1,4 @@
 #include "MainComponent.h"
-#include "juce_core/juce_core.h"
 
 namespace {
 struct SineSound : public juce::SynthesiserSound
@@ -175,6 +174,7 @@ void ConcertinaProcessor::getStateInformation(juce::MemoryBlock& dest_data)
     state.setAttribute("tuning_offset", get_tuning_offset());
     state.setAttribute("is_pushing", is_pushing.load());
     state.setAttribute("prefer_flats", get_note_spelling() == NoteSpelling::Flats);
+    state.setAttribute("label_mode", static_cast<int>(get_label_mode()));
     state.setAttribute("draw_lh", get_draw_lh());
     state.setAttribute("draw_rh", get_draw_rh());
 
@@ -195,6 +195,10 @@ void ConcertinaProcessor::setStateInformation(const void* data, int size_in_byte
     set_note_spelling(
         state->getBoolAttribute("prefer_flats", false) ? NoteSpelling::Flats
                                                        : NoteSpelling::Sharps);
+
+    const int mode = state->getIntAttribute("label_mode", 0);
+    set_label_mode(mode == 1 ? LabelMode::Button : LabelMode::Note);
+
     bool lh = state->getBoolAttribute("draw_lh", true);
     bool rh = state->getBoolAttribute("draw_rh", true);
 
@@ -215,6 +219,16 @@ NoteSpelling ConcertinaProcessor::get_note_spelling() const
 void ConcertinaProcessor::set_note_spelling(NoteSpelling spelling)
 {
     note_spelling.store(spelling);
+}
+
+LabelMode ConcertinaProcessor::get_label_mode() const
+{
+    return label_mode.load();
+}
+
+void ConcertinaProcessor::set_label_mode(LabelMode mode)
+{
+    label_mode.store(mode);
 }
 
 bool ConcertinaProcessor::get_draw_lh() const
